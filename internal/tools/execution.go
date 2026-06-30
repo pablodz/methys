@@ -38,7 +38,6 @@ func (e *Execution) AppendLine(line string) {
 	if len(e.lines) > 2000 {
 		e.lines = e.lines[len(e.lines)-2000:]
 	}
-	// Copy subscribers to avoid holding lock during send
 	subs := make([]chan string, 0, len(e.subscribers))
 	for ch := range e.subscribers {
 		subs = append(subs, ch)
@@ -59,7 +58,6 @@ func (e *Execution) Finish(code int) {
 	e.finishedAt = &now
 	e.exitCode = code
 	e.finished = true
-	// Close all subscriber channels
 	for ch := range e.subscribers {
 		close(ch)
 	}
@@ -67,8 +65,6 @@ func (e *Execution) Finish(code int) {
 	e.mu.Unlock()
 }
 
-// Subscribe returns all accumulated lines and a channel for live updates.
-// Returns (snapshot, liveCh, unsubscribeFunc).
 func (e *Execution) Subscribe() ([]string, chan string, func()) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -135,7 +131,6 @@ func NewExecutionManager() *ExecutionManager {
 func (m *ExecutionManager) Start(toolCallID, toolName string, cancel context.CancelFunc) *Execution {
 	exec := newExecution(toolCallID, toolName, cancel)
 	m.mu.Lock()
-	// Cancel previous execution with same ID if any
 	if old, ok := m.execs[toolCallID]; ok {
 		old.Cancel()
 	}

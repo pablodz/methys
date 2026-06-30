@@ -7,7 +7,6 @@ import (
 	"sync"
 )
 
-// SubAgent is a specialized agent with its own system prompt and tools
 type SubAgent struct {
 	Name         string
 	Description  string
@@ -15,14 +14,12 @@ type SubAgent struct {
 	Engine       *Engine
 }
 
-// SubAgentResult holds the result of a sub-agent investigation
 type SubAgentResult struct {
 	AgentName string
 	Findings  string
 	Error     string
 }
 
-// RunSubAgents runs multiple sub-agents in parallel and collects their findings
 func RunSubAgents(ctx context.Context, agents []SubAgent, query string) []SubAgentResult {
 	var wg sync.WaitGroup
 	results := make([]SubAgentResult, len(agents))
@@ -65,7 +62,6 @@ func RunSubAgents(ctx context.Context, agents []SubAgent, query string) []SubAge
 	return results
 }
 
-// FormatSubAgentResults formats sub-agent results for the main agent
 func FormatSubAgentResults(results []SubAgentResult) string {
 	var sb strings.Builder
 	sb.WriteString("## Sub-Agent Investigation Results\n\n")

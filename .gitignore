@@ -1,6 +1,6 @@
 # Binaries
-methys
-methys-static
+/methys
+/methys-static
 *.exe
 *.dll
 *.so

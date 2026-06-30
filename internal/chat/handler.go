@@ -9,11 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/pablodz/Methys/internal/agent"
-	"github.com/pablodz/Methys/internal/db"
-
 	"github.com/gofiber/fiber/v3"
 	"github.com/gorilla/websocket"
+	"github.com/pablodz/methys/internal/agent"
+	"github.com/pablodz/methys/internal/db"
 )
 
 type Handler struct {
@@ -348,7 +347,6 @@ func (h *Handler) loadHistory(convID string) []agent.Message {
 
 		switch role {
 		case "system":
-			// skip system — it's injected by the engine
 		case "user":
 			if content != nil {
 				msgs = append(msgs, agent.Message{Role: "user", Content: *content})
@@ -377,7 +375,6 @@ func (h *Handler) loadHistory(convID string) []agent.Message {
 		}
 	}
 
-	// Update title from first user message if still blank
 	h.store.DB.Exec(
 		"UPDATE conversations SET title = (SELECT substr(content, 1, 80) FROM messages WHERE conversation_id = ? AND role = 'user' ORDER BY created_at ASC LIMIT 1), updated_at = datetime('now') WHERE id = ? AND (title = '' OR title IS NULL)",
 		convID, convID,
@@ -411,8 +408,6 @@ func (h *Handler) storeToolCalls(convID string, data any) {
 		id, convID, string(b), time.Now().UTC().Format(time.RFC3339),
 	)
 }
-
-// ── Fiber REST handlers ─────────────────────────────────────
 
 func FiberListConversations(c fiber.Ctx, store *db.Store) error {
 	rows, err := store.DB.Query("SELECT id, title, model, created_at, updated_at FROM conversations ORDER BY updated_at DESC LIMIT 50")

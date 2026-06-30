@@ -38,7 +38,6 @@ Listed here for reference when testing capacity is available:
 
 ## How to activate a connector
 
-1. Uncomment the import in `cmd/methys/main.go`
 2. Add the `register()` and `SetTokenProvider()` in `main()`
 3. Add the corresponding entry in `autoSeedTokens()` if applicable via env var
 4. Test with a real token

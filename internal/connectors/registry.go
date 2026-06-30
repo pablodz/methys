@@ -8,26 +8,20 @@ import (
 	"sort"
 )
 
-// Connector represents a cloud service integration.
 type Connector struct {
-	Name        string
-	Description string
-	Icon        string // emoji or icon name
-	Category    string // UI grouping: "deteccion", "codigo", "comunicacion", "docs-cicd"
-	// OAuth
+	Name         string
+	Description  string
+	Icon         string
+	Category     string
 	AuthURL      string
 	TokenURL     string
 	ClientID     string
 	ClientSecret string
 	Scopes       []string
-	// Health check — called when displaying connector status
-	HealthCheck func(ctx context.Context, token string) (bool, error)
-	// PromptHint is injected into the LLM system prompt when the connector is connected.
-	// It tells the agent how to use this service (which tools, which env vars, what to avoid, etc.).
-	PromptHint string
+	HealthCheck  func(ctx context.Context, token string) (bool, error)
+	PromptHint   string
 }
 
-// Registry manages all connectors
 type Registry struct {
 	connectors map[string]*Connector
 	db         *sql.DB
@@ -60,7 +54,6 @@ func (r *Registry) All() []*Connector {
 	return list
 }
 
-// ConnectorStatus represents the current state of a connector for display
 type ConnectorStatus struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -70,7 +63,6 @@ type ConnectorStatus struct {
 	Healthy     bool   `json:"healthy"`
 }
 
-// Status returns the status of all connectors
 func (r *Registry) Status(ctx context.Context) []ConnectorStatus {
 	var statuses []ConnectorStatus
 	for _, c := range r.connectors {
@@ -94,7 +86,6 @@ func (r *Registry) Status(ctx context.Context) []ConnectorStatus {
 	return statuses
 }
 
-// StoreToken saves an OAuth token for a connector
 func (r *Registry) StoreToken(name, token string) error {
 	_, err := r.db.Exec(
 		"INSERT INTO connector_tokens (name, token, created_at) VALUES (?, ?, datetime('now')) ON CONFLICT(name) DO UPDATE SET token = ?, updated_at = datetime('now')",
@@ -103,7 +94,6 @@ func (r *Registry) StoreToken(name, token string) error {
 	return err
 }
 
-// GetToken retrieves a stored token
 func (r *Registry) GetToken(name string) (string, error) {
 	return r.getToken(name)
 }
@@ -114,13 +104,11 @@ func (r *Registry) getToken(name string) (string, error) {
 	return token, err
 }
 
-// DeleteToken removes a connector's token (disconnect)
 func (r *Registry) DeleteToken(name string) error {
 	_, err := r.db.Exec("DELETE FROM connector_tokens WHERE name = ?", name)
 	return err
 }
 
-// OAuthConfig returns the OAuth configuration for a connector
 type OAuthConfig struct {
 	Name         string
 	AuthURL      string

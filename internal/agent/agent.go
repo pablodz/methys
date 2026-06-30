@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/pablodz/Methys/internal/tools"
+	"github.com/pablodz/methys/internal/tools"
 )
 
 type Message struct {
@@ -289,8 +289,6 @@ func (e *Engine) Run(ctx context.Context, messages []Message, maxRounds int) <-c
 
 						e.logger.Info("running tool", "name", toolName)
 						if streaming, ok := tool.(tools.StreamingRunner); ok {
-							// Use a background ctx so the tool keeps running even if this agent round cancels.
-							// cancel is stored in ExecutionManager for explicit stop.
 							bgCtx, toolCancel := context.WithCancel(context.Background())
 							exec := e.execMgr.Start(tc.ID, toolName, toolCancel)
 
@@ -302,7 +300,6 @@ func (e *Engine) Run(ctx context.Context, messages []Message, maxRounds int) <-c
 								}
 							})
 
-							// If the outer ctx is done, the stream channel may be closed; still record the result
 							exitCode := 0
 							if err != nil {
 								if exec.WasStoppedByUser() {
@@ -355,7 +352,6 @@ func (e *Engine) Run(ctx context.Context, messages []Message, maxRounds int) <-c
 				continue // loop back to LLM with tool results
 			}
 
-			// No tool calls → final response
 			if fullContent.Len() > 0 {
 				conversation = append(conversation, Message{Role: "assistant", Content: fullContent.String()})
 			}
@@ -432,12 +428,6 @@ func (e *Engine) buildToolDefs() []any {
 	return defs
 }
 
-// sanitizeMessages enforces OpenAI-compatible API constraints on the
-// conversation so it never produces a 400 error:
-//   - Every assistant message with tool_calls MUST be immediately followed by
-//     a tool message for each tool_call_id. Missing results are filled with a
-//     synthetic placeholder so interrupted/buggy history doesn't break the API.
-//   - Orphaned tool messages (no preceding tool_calls) are dropped.
 func sanitizeMessages(msgs []Message) []Message {
 	out := make([]Message, 0, len(msgs))
 	i := 0

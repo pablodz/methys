@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// runCLI is a shared helper for CLI-based tools (kubectl, aws, gcloud, docker).
 func runCLI(ctx context.Context, name string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 120*time.Second)
 	defer cancel()

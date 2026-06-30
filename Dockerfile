@@ -7,7 +7,7 @@ RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /methys ./cmd/methys
 
 FROM alpine:3.21
 RUN apk add --no-cache \
-    curl bash ca-certificates \
+    curl bash ca-certificates jq gawk sed ripgrep grep \
     kubectl aws-cli
 COPY --from=builder /methys /usr/local/bin/methys
 EXPOSE 8080
