@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"sort"
-
-	"methys/internal/tools"
 )
 
 // Connector represents a cloud service integration.
@@ -15,16 +13,18 @@ type Connector struct {
 	Name        string
 	Description string
 	Icon        string // emoji or icon name
+	Category    string // UI grouping: "deteccion", "codigo", "comunicacion", "docs-cicd"
 	// OAuth
 	AuthURL      string
 	TokenURL     string
 	ClientID     string
 	ClientSecret string
 	Scopes       []string
-	// Tools this connector provides to the agent
-	Tools []tools.Tool
 	// Health check — called when displaying connector status
 	HealthCheck func(ctx context.Context, token string) (bool, error)
+	// PromptHint is injected into the LLM system prompt when the connector is connected.
+	// It tells the agent how to use this service (which tools, which env vars, what to avoid, etc.).
+	PromptHint string
 }
 
 // Registry manages all connectors
@@ -65,6 +65,7 @@ type ConnectorStatus struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Icon        string `json:"icon"`
+	Category    string `json:"category"`
 	Connected   bool   `json:"connected"`
 	Healthy     bool   `json:"healthy"`
 }
@@ -84,6 +85,7 @@ func (r *Registry) Status(ctx context.Context) []ConnectorStatus {
 			Name:        c.Name,
 			Description: c.Description,
 			Icon:        c.Icon,
+			Category:    c.Category,
 			Connected:   connected,
 			Healthy:     healthy,
 		})
@@ -142,17 +144,4 @@ func (r *Registry) OAuthConfig(name string) (*OAuthConfig, error) {
 		ClientSecret: c.ClientSecret,
 		Scopes:       c.Scopes,
 	}, nil
-}
-
-// RegisterTools adds all connected connectors' tools to the agent's tool registry
-func (r *Registry) RegisterTools(toolReg *tools.Registry) {
-	for _, c := range r.connectors {
-		token, err := r.getToken(c.Name)
-		if err != nil || token == "" {
-			continue
-		}
-		for _, t := range c.Tools {
-			toolReg.Register(t)
-		}
-	}
 }
