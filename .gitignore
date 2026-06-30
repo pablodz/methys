@@ -1,0 +1,23 @@
+# Binaries
+methys
+methys-static
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test binary
+*.test
+
+# Database / data
+data/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

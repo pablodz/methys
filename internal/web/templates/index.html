@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Methys</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+<style>
+:root{
+  --bg-base:#0a0a0c;--bg-surface:#111114;--bg-elevated:#1a1a20;--bg-hover:#23232b;--bg-active:#2a2a34;
+  --border:#21212a;--border-strong:#33333d;
+  --text-primary:#ededf0;--text-secondary:#9b9ba4;--text-tertiary:#5f5f6a;
+  --accent:#6366f1;--accent-hover:#7c7ff7;--accent-subtle:rgba(99,102,241,.1);--accent-border:rgba(99,102,241,.35);
+  --success:#22c55e;--success-subtle:rgba(34,197,94,.1);
+  --error:#ef4444;--error-subtle:rgba(239,68,68,.1);
+  --warning:#f59e0b;--warning-subtle:rgba(245,158,11,.1);
+  --r-xs:4px;--r-sm:6px;--r:10px;--r-lg:14px;
+  --sidebar-w:260px;--content-w:720px;
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
+  --mono:'SF Mono','Cascadia Code','JetBrains Mono',Menlo,Consolas,monospace;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{font-family:var(--font);background:var(--bg-base);color:var(--text-primary);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased;overflow:hidden}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.07);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.14)}
+kbd{font-family:var(--mono);font-size:10px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:3px;padding:1px 5px;color:var(--text-secondary)}
+
+.app{display:flex;height:100vh;overflow:hidden}
+
+/* SIDEBAR */
+.sidebar{width:var(--sidebar-w);background:var(--bg-surface);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+.sidebar-header{padding:14px 12px 10px}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 8px;margin-bottom:14px}
+.brand-icon{width:28px;height:28px;background:linear-gradient(135deg,var(--accent),#8b5cf6);border-radius:var(--r-sm);display:flex;align-items:center;justify-content:center;font-size:14px}
+.brand-name{font-size:15px;font-weight:600;letter-spacing:-.3px}
+.btn-new{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:9px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text-primary);font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;font-family:inherit}
+.btn-new:hover{background:var(--bg-hover);border-color:var(--border-strong)}
+.btn-new svg{opacity:.7;flex-shrink:0}
+
+.conv-list{flex:1;overflow-y:auto;padding:4px 8px}
+.conv-status{padding:20px 12px;text-align:center;color:var(--text-tertiary);font-size:12px}
+.conv-item{display:flex;align-items:center;border-radius:var(--r-sm);margin-bottom:1px;transition:background .1s;position:relative}
+.conv-item:hover{background:var(--bg-hover)}
+.conv-item.active{background:var(--bg-elevated)}
+.conv-item.active::before{content:'';position:absolute;left:0;top:30%;bottom:30%;width:3px;background:var(--accent);border-radius:0 2px 2px 0}
+.conv-title{flex:1;padding:8px 12px;font-size:13px;color:var(--text-secondary);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conv-item.active .conv-title{color:var(--text-primary)}
+.conv-del{opacity:0;background:none;border:none;color:var(--text-tertiary);padding:6px;margin-right:4px;border-radius:var(--r-xs);cursor:pointer;display:flex;align-items:center;transition:all .1s}
+.conv-item:hover .conv-del{opacity:1}
+.conv-del:hover{background:var(--error-subtle);color:var(--error)}
+
+.sidebar-footer{padding:8px;border-top:1px solid var(--border)}
+.footer-link{display:flex;align-items:center;gap:10px;padding:9px 12px;color:var(--text-secondary);text-decoration:none;border-radius:var(--r-sm);font-size:13px;transition:all .1s}
+.footer-link:hover{background:var(--bg-hover);color:var(--text-primary)}
+
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+#chat{flex:1;overflow-y:auto;padding:32px 24px 8px;display:flex;flex-direction:column;gap:20px}
+
+/* EMPTY */
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:80px}
+.empty-icon{width:56px;height:56px;background:linear-gradient(135deg,var(--accent),#8b5cf6);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:20px;box-shadow:0 8px 32px rgba(99,102,241,.25)}
+.empty-title{font-size:22px;font-weight:600;letter-spacing:-.5px;margin-bottom:6px}
+.empty-desc{color:var(--text-secondary);font-size:14px}
+
+/* MESSAGES */
+.msg-row{max-width:var(--content-w);width:100%;margin:0 auto;animation:fadeIn .2s ease}
+.msg-row.user{display:flex;justify-content:flex-end}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.bubble-user{max-width:80%;background:var(--accent);color:#fff;padding:10px 16px;border-radius:var(--r-lg) var(--r-lg) var(--r-sm) var(--r-lg);word-break:break-word;white-space:pre-wrap;line-height:1.5;box-shadow:0 2px 8px rgba(99,102,241,.2)}
+.bubble-assistant{background:var(--bg-surface);border:1px solid var(--border);padding:14px 18px;border-radius:var(--r-lg) var(--r-lg) var(--r-lg) var(--r-sm);color:var(--text-primary);line-height:1.6}
+.msg.error{padding:10px 16px;background:var(--error-subtle);border:1px solid rgba(239,68,68,.2);border-radius:var(--r);color:var(--error);font-size:13px}
+
+/* MARKDOWN */
+.bubble-assistant p{margin:8px 0}.bubble-assistant p:first-child{margin-top:0}.bubble-assistant p:last-child{margin-bottom:0}
+.bubble-assistant h1,.bubble-assistant h2,.bubble-assistant h3,.bubble-assistant h4{margin:18px 0 8px;font-weight:600;letter-spacing:-.3px}
+.bubble-assistant h1{font-size:20px}.bubble-assistant h2{font-size:17px}.bubble-assistant h3{font-size:15px}
+.bubble-assistant ul,.bubble-assistant ol{margin:8px 0;padding-left:24px}.bubble-assistant li{margin:3px 0}
+.bubble-assistant code{font-family:var(--mono);font-size:13px;background:var(--bg-elevated);padding:2px 6px;border-radius:var(--r-xs)}
+.bubble-assistant pre{position:relative;background:var(--bg-base);border:1px solid var(--border);padding:14px 16px;border-radius:var(--r);overflow-x:auto;margin:12px 0}
+.bubble-assistant pre code{background:none;padding:0;font-size:13px;line-height:1.5}
+.bubble-assistant strong{font-weight:600}
+.bubble-assistant a{color:var(--accent);text-decoration:none}.bubble-assistant a:hover{text-decoration:underline}
+.bubble-assistant blockquote{border-left:3px solid var(--accent);padding-left:14px;color:var(--text-secondary);margin:12px 0}
+.bubble-assistant table{border-collapse:collapse;margin:12px 0;width:100%;font-size:13px}
+.bubble-assistant th,.bubble-assistant td{border:1px solid var(--border);padding:8px 12px;text-align:left}
+.bubble-assistant th{background:var(--bg-elevated);font-weight:600}
+.bubble-assistant hr{border:none;border-top:1px solid var(--border);margin:16px 0}
+.code-copy{position:absolute;top:8px;right:8px;padding:3px 10px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--r-xs);color:var(--text-secondary);font-size:11px;cursor:pointer;opacity:0;transition:all .15s;font-family:inherit}
+.bubble-assistant pre:hover .code-copy{opacity:1}
+.code-copy:hover{background:var(--bg-hover);color:var(--text-primary)}
+
+/* TOOL BLOCKS */
+.tool-group{max-width:var(--content-w);width:100%;margin:0 auto;display:flex;flex-direction:column;gap:8px;animation:fadeIn .2s ease}
+.tool-block{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.tool-header{display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;user-select:none;transition:background .1s}
+.tool-header:hover{background:var(--bg-hover)}
+.tool-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex-shrink:0}
+.tool-name{flex:1;font-family:var(--mono);font-size:12px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tool-status{flex-shrink:0;display:flex;align-items:center;justify-content:center;width:16px;height:16px}
+.tool-spinner{width:12px;height:12px;border:2px solid var(--border-strong);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tool-status-done{color:var(--success);font-size:13px;line-height:1}
+.tool-status-denied{color:var(--error);font-size:13px;line-height:1}
+.tool-stop-btn{background:none;border:1px solid var(--error);color:var(--error);font-family:inherit;font-size:10px;padding:1px 8px;border-radius:3px;cursor:pointer;margin-left:8px;display:none}
+.tool-block.show-stop .tool-stop-btn{display:inline}
+.tool-stop-btn:hover{background:var(--error);color:#fff}
+.tool-body{display:none;border-top:1px solid var(--border)}
+.tool-body.open{display:block}
+.tool-output{padding:12px 14px;font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--text-secondary);max-height:500px;overflow-y:auto}
+.cmd-line{color:var(--warning);padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:8px;word-break:break-all}
+.cmd-prompt{color:var(--accent);font-weight:600;margin-right:4px}
+.stream-output,.tool-output-text{color:var(--text-secondary);white-space:pre-wrap;word-break:break-all}
+.tool-pending{color:var(--text-tertiary);font-style:italic}
+.tool-interrupted{color:var(--warning)}
+.exit-indicator{margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-weight:600;font-size:12px}
+.exit-ok{color:var(--success)}
+.exit-err{color:var(--error)}
+
+/* APPROVAL */
+.approval-box{display:flex;flex-direction:column;gap:10px;padding:12px 14px}
+.approval-info{min-width:0}
+.approval-label{font-family:var(--font);font-size:12px;font-weight:600;color:var(--warning);margin-bottom:6px}
+.approval-box .cmd{font-family:var(--mono);font-size:12px;color:var(--text-secondary);background:var(--bg-base);padding:6px 10px;border-radius:var(--r-xs);border:1px solid var(--border);word-break:break-all}
+.approval-actions{display:flex;gap:6px;justify-content:flex-end}
+.btn-approve,.btn-deny{padding:6px 14px;border:none;border-radius:var(--r-xs);font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;font-family:inherit}
+.btn-approve{background:var(--success);color:#fff}
+.btn-approve:hover{filter:brightness(1.1)}
+.btn-deny{background:var(--bg-hover);color:var(--text-secondary);border:1px solid var(--border)}
+.btn-deny:hover{background:var(--error-subtle);color:var(--error);border-color:var(--error)}
+.approval-result{font-family:var(--font);font-size:12px;padding:4px 0;color:var(--text-tertiary)}
+.approval-result.denied{color:var(--error)}
+
+/* LOADING */
+.loading{max-width:var(--content-w);width:100%;margin:0 auto;display:flex;gap:5px;padding:4px 0}
+.loading span{width:7px;height:7px;background:var(--text-tertiary);border-radius:50%;animation:pulse 1.4s infinite}
+.loading span:nth-child(2){animation-delay:.2s}
+.loading span:nth-child(3){animation-delay:.4s}
+@keyframes pulse{0%,80%,100%{opacity:.3;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+
+/* COMPOSER */
+.composer{padding:12px 24px 20px;background:linear-gradient(to top,var(--bg-base) 50%,transparent)}
+.composer-box{display:flex;align-items:flex-end;gap:8px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:6px 6px 6px 16px;max-width:var(--content-w);margin:0 auto;transition:border-color .15s}
+.composer-box:focus-within{border-color:var(--accent-border)}
+#input{flex:1;background:none;border:none;color:var(--text-primary);font-family:inherit;font-size:14px;line-height:1.5;resize:none;outline:none;padding:8px 0;max-height:200px}
+#input::placeholder{color:var(--text-tertiary)}
+#input:disabled{opacity:.5}
+.composer-btn{width:34px;height:34px;border:none;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;transition:all .15s}
+.btn-send{background:var(--accent);color:#fff}
+.btn-send:hover{background:var(--accent-hover)}
+.btn-send:disabled{background:var(--bg-elevated);color:var(--text-tertiary);cursor:not-allowed}
+.btn-stop{background:var(--text-primary);color:var(--bg-base)}
+.btn-stop:hover{opacity:.85}
+.composer-hint{text-align:center;font-size:11px;color:var(--text-tertiary);margin-top:8px}
+
+.mobile-header{display:none;align-items:center;gap:10px;padding:10px 16px;background:var(--bg-surface);border-bottom:1px solid var(--border)}
+.menu-toggle{background:none;border:none;color:var(--text-secondary);cursor:pointer;padding:8px;border-radius:var(--r-sm);display:flex;align-items:center;transition:all .1s}
+.menu-toggle:hover{background:var(--bg-hover);color:var(--text-primary)}
+.mobile-brand{font-size:15px;font-weight:600;color:var(--text-primary)}
+.sidebar-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:99}
+@media(max-width:768px){
+  :root{--sidebar-w:280px}
+  .mobile-header{display:flex}
+  .sidebar{position:absolute;z-index:100;height:100%;width:280px;transform:translateX(-100%);transition:transform .2s;box-shadow:4px 0 24px rgba(0,0,0,.3)}
+  .sidebar.show{transform:translateX(0)}
+  #chat{padding:12px 12px 8px}
+  .composer{padding:8px 12px 14px}
+  .composer-box{border-radius:var(--r)}
+  .composer-btn{width:40px;height:40px}
+  .empty-icon{width:48px;height:48px;font-size:22px;margin-bottom:14px}
+  .empty-title{font-size:19px}
+  .msg-row{max-width:100%}
+  .bubble-user{max-width:90%;padding:10px 14px}
+  .bubble-assistant{padding:12px 14px}
+  .tool-group{max-width:100%}
+  .tool-block{font-size:13px}
+}
+</style>
+</head>
+<body>
+<div x-data="app" class="app">
+  <div class="sidebar-overlay" @click="sidebarOpen = false" x-show="sidebarOpen"></div>
+
+  <aside class="sidebar" :class="{show: sidebarOpen}">
+    <div class="sidebar-header">
+      <div class="brand">
+        <div class="brand-icon">⚡</div>
+        <span class="brand-name">Methys</span>
+      </div>
+      <button class="btn-new" @click="newChat()">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        <span>New chat</span>
+      </button>
+    </div>
+    <div class="conv-list">
+      <div class="conv-status" x-show="conversations.length === 0">Sin conversaciones</div>
+      <template x-for="c in conversations" :key="c.id">
+        <div class="conv-item" :class="{active: c.id === currentConvId}">
+          <span class="conv-title" @click="switchChat(c.id)" x-text="c.title || 'Chat'"></span>
+          <button class="conv-del" @click="deleteConversation($event, c.id)" x-html="ICON_TRASH"></button>
+        </div>
+      </template>
+    </div>
+    <div class="sidebar-footer">
+      <a href="/connectors" class="footer-link">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
+        <span>Connectors</span>
+      </a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="mobile-header">
+      <button class="menu-toggle" @click="sidebarOpen = !sidebarOpen" aria-label="Menú">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+      </button>
+      <span class="mobile-brand">⚡ Methys</span>
+    </div>
+
+    <div id="chat" x-ref="chat">
+      <div class="empty" x-show="chatState === 'empty'">
+        <div class="empty-icon">⚡</div>
+        <div class="empty-title">Methys</div>
+        <div class="empty-desc" x-text="emptyMsg"></div>
+      </div>
+
+      <template x-for="msg in messages" :key="msg.id">
+        <div>
+          <div x-show="msg.type === 'user'" class="msg-row user">
+            <div class="bubble-user" x-text="msg.content"></div>
+          </div>
+
+          <div x-show="msg.type === 'assistant'" class="msg-row assistant">
+            <div class="bubble-assistant" x-html="msg.html"></div>
+          </div>
+
+          <div x-show="msg.type === 'assistant-stream'" class="msg-row assistant">
+            <div class="bubble-assistant" x-html="msg.html"></div>
+          </div>
+
+          <div x-show="msg.type === 'error'" class="msg-row">
+            <div class="msg error" x-text="msg.content"></div>
+          </div>
+
+          <div x-show="msg.type === 'tool-group'" class="tool-group">
+            <template x-for="tool in msg.tools" :key="tool.tcId">
+              <div class="tool-block" :class="{'show-stop': tool.showStop}">
+                <div class="tool-header" @click="tool.bodyOpen = !tool.bodyOpen">
+                  <span class="tool-dot"></span>
+                  <span class="tool-name" x-text="tool.name"></span>
+                  <span class="tool-status">
+                    <span class="tool-spinner" x-show="tool.status === 'running'"></span>
+                    <span class="tool-status-done" x-show="tool.status === 'done'" x-text="'✓'"></span>
+                    <span class="tool-status-denied" x-show="tool.status === 'denied'" x-text="'✕'"></span>
+                    <span class="tool-interrupted" x-show="tool.status === 'stopped'" x-text="'⏸'"></span>
+                  </span>
+                  <button class="tool-stop-btn" @click.stop="stopTool(tool.tcId)" x-show="tool.showStop">Stop</button>
+                </div>
+                <div class="tool-body" :class="{open: tool.bodyOpen}">
+                  <div class="tool-output">
+                    <!-- Approval UI -->
+                    <div x-show="tool.status === 'pending_approval'" class="approval-box">
+                      <div class="approval-info">
+                        <div class="approval-label">Approval required</div>
+                        <div class="cmd"><span class="cmd-prompt">$</span> <span x-text="(tool.cmd || '').substring(0,300)"></span></div>
+                      </div>
+                      <div class="approval-actions">
+                        <button class="btn-approve" @click.stop="approveTool(tool.tcId)">Allow</button>
+                        <button class="btn-deny" @click.stop="denyTool(tool.tcId)">Deny</button>
+                      </div>
+                    </div>
+
+                    <!-- Command line -->
+                    <div x-show="tool.cmd && tool.status !== 'denied' && tool.status !== 'pending_approval'" class="cmd-line">
+                      <span class="cmd-prompt">$</span> <span x-text="tool.cmd"></span>
+                    </div>
+
+                    <!-- Running pending -->
+                    <span x-show="tool.status === 'running' && !tool.cmd && !tool.output && !tool.exitCode" class="tool-pending">Running…</span>
+
+                    <!-- Output -->
+                    <div x-show="tool.output" class="stream-output" x-text="tool.output"></div>
+
+                    <!-- Exit indicator -->
+                    <div x-show="tool.exitCode !== null && tool.exitCode !== undefined" class="exit-indicator" :class="tool.exitCode === 0 ? 'exit-ok' : 'exit-err'" x-text="'exit ' + tool.exitCode"></div>
+
+                    <!-- Stopped -->
+                    <div x-show="tool.status === 'stopped' && !tool.exitCode" class="exit-indicator exit-err">⏸ stopped by user</div>
+
+                    <!-- Denied result -->
+                    <div x-show="tool.status === 'denied'" class="approval-result denied">✕ Execution denied</div>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <div class="loading" x-show="isStreaming">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+
+    <div class="composer">
+      <div class="composer-box">
+        <textarea id="input"
+          placeholder="Ask about your infrastructure…"
+          rows="1"
+          x-model="inputText"
+          :disabled="!inputEnabled"
+          x-init="$el.focus()"
+          @keydown.enter.prevent="!$event.shiftKey && send()"
+          @input="autoGrow($el)"
+        ></textarea>
+        <button class="composer-btn btn-send"
+          :disabled="!inputEnabled || !inputText.trim()"
+          @click="send()"
+          x-show="!isStreaming">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+        <button class="composer-btn btn-stop" @click="stopStream()" x-show="isStreaming">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>
+        </button>
+      </div>
+      <div class="composer-hint"><kbd>Enter</kbd> to send · <kbd>Shift+Enter</kbd> new line</div>
+    </div>
+  </main>
+</div>
+
+<script>
+document.addEventListener('alpine:init', () => {
+  Alpine.data('app', () => {
+    const ICON_TRASH =
+      '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+
+    return {
+      ws: null,
+      conversations: [],
+      currentConvId: '',
+      messages: [],
+      isStreaming: false,
+      sidebarOpen: false,
+      inputText: '',
+      inputEnabled: true,
+      chatState: 'empty',
+      emptyMsg: 'Your AI-powered DevOps assistant',
+      toolCallCount: 0,
+      ICON_TRASH,
+
+      init() {
+        marked.setOptions({breaks: true, gfm: true});
+        this.connect();
+        window.addEventListener('popstate', (e) => {
+          if (e.state && e.state.chatId) {
+            this.switchChat(e.state.chatId, false);
+          } else {
+            this.currentConvId = '';
+            this.messages = [];
+            this.chatState = 'empty';
+            this.emptyMsg = 'Select or create a chat';
+            this.inputEnabled = false;
+            this.loadConversations();
+          }
+        });
+      },
+
+      connect() {
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        this.ws = new WebSocket(proto + '//' + location.host + '/ws');
+        this.ws.onopen = () => { this.loadConversations().then(() => this.loadFromURL()); };
+        this.ws.onmessage = (e) => { this.handleWSMessage(JSON.parse(e.data)); };
+      },
+
+      loadFromURL() {
+        const m = location.pathname.match(/^\/chat\/(.+)$/);
+        if (m) { this.switchChat(decodeURIComponent(m[1]), false); }
+        else { this.inputEnabled = true; }
+      },
+
+      async loadConversations() {
+        try {
+          const resp = await fetch('/api/conversations');
+          this.conversations = (await resp.json()) || [];
+        } catch(e) { this.conversations = []; }
+      },
+
+      async switchChat(id, updateUrl = true) {
+        if (updateUrl !== false) history.pushState({chatId: id}, '', '/chat/' + id);
+        this.currentConvId = id;
+        this.inputEnabled = true;
+        this.messages = [];
+        this.chatState = 'chatting';
+        this.sidebarOpen = false;
+
+        try {
+          const resp = await fetch('/api/conversations/' + id);
+          const msgs = (await resp.json()) || [];
+          if (!msgs.length) {
+            this.emptyMsg = 'This conversation is empty';
+            this.chatState = 'empty';
+            this.loadConversations();
+            return;
+          }
+          this.buildHistoryMessages(msgs);
+        } catch(e) {
+          this.emptyMsg = 'Failed to load conversation';
+          this.chatState = 'empty';
+        }
+        this.enhanceAfterRender();
+        this.loadConversations();
+      },
+
+      buildHistoryMessages(msgs) {
+        const pendingTools = [];
+        msgs.forEach((m, idx) => {
+          if (m.role === 'user') {
+            this.messages.push({type:'user', id:'u-'+idx, content:m.content});
+          } else if (m.role === 'assistant' && m.content && !m.tool_calls) {
+            this.messages.push({type:'assistant', id:'a-'+idx, html:marked.parse(m.content), content:m.content});
+          } else if (m.role === 'assistant' && m.tool_calls) {
+            let tcs = []; try { tcs = JSON.parse(m.tool_calls); } catch(e) {}
+            const tools = tcs.map((tc, ti) => {
+              let args = {}; try { args = JSON.parse(tc.function?.arguments || '{}'); } catch(e) {}
+              const tool = {tcId: tc.id||'', name: tc.function?.name||'tool', status:'running', cmd:args.command||'', output:'', exitCode:null, bodyOpen:true, showStop:false};
+              if (tool.tcId) pendingTools.push({tcId:tool.tcId, tool});
+              return tool;
+            });
+            this.messages.push({type:'tool-group', id:'tg-'+idx, tools});
+          } else if (m.role === 'tool') {
+            let target = null;
+            if (m.tool_call_id) {
+              for (let p = pendingTools.length-1; p >= 0; p--) {
+                if (pendingTools[p].tcId === m.tool_call_id) { target = pendingTools[p]; pendingTools.splice(p,1); break; }
+              }
+            }
+            if (!target && pendingTools.length > 0) target = pendingTools.shift();
+            if (target) this.fillHistoryTool(target.tool, m);
+          }
+        });
+        pendingTools.forEach(p => {
+          if (p.tool.cmd) {
+            p.tool.showStop = true;
+            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+              this.ws.send(JSON.stringify({type:'subscribe_output', tool_call_id:p.tcId}));
+            }
+          } else {
+            p.tool.bodyOpen = true;
+          }
+        });
+        const last = msgs[msgs.length-1];
+        if (last && last.role === 'tool') {
+          const send = () => { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({type:'resume', conversation_id:this.currentConvId})); };
+          if (this.ws.readyState === WebSocket.OPEN) send();
+          else this.ws.addEventListener('open', send, {once:true});
+        }
+      },
+
+      fillHistoryTool(tool, m) {
+        const c = m.content||'';
+        if (c.includes('User denied execution')) { tool.status = 'denied'; }
+        else if (c.startsWith('[stopped by user]')) {
+          tool.status = 'stopped';
+          let out = c.substring(c.indexOf('\n')+1);
+          if (out.startsWith('Output before stop:')) out = out.substring('Output before stop:'.length);
+          tool.output = out.substring(0,5000);
+        } else {
+          tool.status = 'done';
+          const em = c.match(/^exit:\s*(\d+)/m);
+          if (em) { tool.exitCode = parseInt(em[1]); tool.output = c.substring(c.indexOf('\n')+1).substring(0,5000); }
+          else { tool.output = c.substring(0,5000); }
+        }
+        tool.showStop = false;
+      },
+
+      handleWSMessage(msg) {
+        if (msg.type !== 'done' && msg.type !== 'error') {
+          this.isStreaming = true;
+          this.chatState = 'chatting';
+        }
+        switch(msg.type) {
+          case 'text': this.handleText(msg); break;
+          case 'tool_call': this.handleToolCall(msg); break;
+          case 'approval_required': this.handleApproval(msg); break;
+          case 'tool_output': this.handleToolOutput(msg); break;
+          case 'tool_result': this.handleToolResult(msg); break;
+          case 'output_line': this.handleOutputLine(msg); break;
+          case 'output_snapshot': this.handleOutputSnapshot(msg); break;
+          case 'output_finished': this.handleOutputFinished(msg); break;
+          case 'done': this.isStreaming=false; this.handleDone(msg); this.enhanceAfterRender(); break;
+          case 'error': this.isStreaming=false; this.messages.push({type:'error', id:'err-'+Date.now(), content:msg.content}); break;
+        }
+        this.scrollChat();
+      },
+
+      handleText(msg) {
+        const last = this.messages[this.messages.length-1];
+        if (last && last.type === 'assistant-stream') {
+          last.raw = (last.raw||'') + msg.content;
+          last.html = marked.parse(last.raw);
+          last.content = last.raw;
+        } else {
+          const r = msg.content;
+          this.messages.push({type:'assistant-stream', id:'as-'+Date.now(), raw:r, html:marked.parse(r), content:r});
+        }
+      },
+
+      handleToolCall(msg) {
+        const calls = Array.isArray(msg.data) ? msg.data : [msg.data];
+        const tools = calls.map(tc => {
+          let args = {}; try { args = JSON.parse(tc.function?.arguments||'{}'); } catch(e) {}
+          return {tcId:tc.id||'', name:tc.function?.name||'tool', status:'running', cmd:args.command||'', output:'', exitCode:null, bodyOpen:true, showStop:false};
+        });
+        this.messages.push({type:'tool-group', id:'tg-'+(++this.toolCallCount), tools});
+      },
+
+      findTool(tcId) {
+        for (const m of this.messages) {
+          if (m.type==='tool-group') for (const t of m.tools) if (t.tcId===tcId) return t;
+        }
+        return null;
+      },
+
+      findPendingTool() {
+        for (const m of this.messages) {
+          if (m.type==='tool-group') for (const t of m.tools) if (t.status==='running' || t.status==='pending_approval') return t;
+        }
+        return null;
+      },
+
+      handleApproval(msg) {
+        const t = this.findTool(msg.tool_call_id);
+        if (t) {
+          t.status = 'pending_approval';
+          t.bodyOpen = true;
+          if (msg.data?.command) t.cmd = msg.data.command;
+        }
+      },
+
+      handleToolOutput(msg) {
+        let t = this.findTool(msg.tool_call_id);
+        if (t) {
+          if (t.status === 'pending_approval') t.status = 'running';
+          t.output += msg.content||'';
+          t.bodyOpen = true;
+          t.showStop = true;
+        }
+      },
+
+      handleToolResult(msg) {
+        let t = this.findTool(msg.tool_call_id) || this.findPendingTool();
+        if (!t) return;
+        const c = msg.content||'';
+        if (c.includes('User denied execution')) { t.status='denied'; }
+        else if (c.startsWith('[stopped by user]')) { t.status='stopped'; }
+        else {
+          t.status='done';
+          const em = c.match(/^exit:\s*(\d+)/m);
+          if (em) t.exitCode = parseInt(em[1]);
+          if (!t.output) t.output = c;
+        }
+        t.showStop = false;
+        t.bodyOpen = true;
+      },
+
+      handleOutputLine(msg) {
+        const t = this.findTool(msg.tool_call_id);
+        if (t) { t.output += msg.line||''; t.bodyOpen=true; t.showStop=true; }
+      },
+
+      handleOutputSnapshot(msg) {
+        const t = this.findTool(msg.tool_call_id);
+        if (t) {
+          t.output = (msg.lines||[]).join('');
+          t.bodyOpen = true;
+          if (msg.finished) { t.status='done'; t.showStop=false; }
+          else t.showStop = true;
+        }
+      },
+
+      handleOutputFinished(msg) {
+        const t = this.findTool(msg.tool_call_id);
+        if (t) { t.exitCode = msg.exit_code||0; t.status='done'; t.showStop=false; }
+      },
+
+      handleDone(msg) {
+        const last = this.messages[this.messages.length-1];
+        if (last && last.type === 'assistant-stream') last.type = 'assistant';
+        if (msg.conversation_id) {
+          this.currentConvId = msg.conversation_id;
+          history.replaceState({chatId:this.currentConvId}, '', '/chat/'+this.currentConvId);
+          this.loadConversations();
+        }
+      },
+
+      newChat() {
+        this.currentConvId = '';
+        history.pushState({chatId:null}, '', '/');
+        this.messages = [];
+        this.chatState = 'empty';
+        this.emptyMsg = 'Escribe tu pregunta para empezar';
+        this.inputEnabled = true;
+        this.sidebarOpen = false;
+        this.loadConversations();
+        this.$nextTick(() => document.getElementById('input')?.focus());
+      },
+
+      deleteConversation(e, id) {
+        e.stopPropagation();
+        if (!confirm('Delete this conversation?')) return;
+        fetch('/api/conversations/'+id, {method:'DELETE'}).then(() => {
+          if (this.currentConvId===id) {
+            this.currentConvId = '';
+            history.replaceState({chatId:null}, '', '/');
+            this.messages = [];
+            this.chatState = 'empty';
+            this.emptyMsg = 'Select or create a chat';
+            this.inputEnabled = false;
+          }
+          this.loadConversations();
+        });
+      },
+
+      send() {
+        const text = this.inputText.trim();
+        if (!text || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+        this.toolCallCount = 0;
+        this.messages.push({type:'user', id:'u-'+Date.now(), content:text});
+        this.isStreaming = true;
+        this.chatState = 'chatting';
+        this.ws.send(JSON.stringify({type:'chat', content:text, conversation_id:this.currentConvId||''}));
+        this.inputText = '';
+      },
+
+      stopStream() {
+        if (this.ws) this.ws.close();
+        this.isStreaming = false;
+        this.connect();
+      },
+
+      approveTool(tcId) { this.sendApprovalResponse(tcId, true); },
+      denyTool(tcId) { this.sendApprovalResponse(tcId, false); },
+
+      sendApprovalResponse(tcId, approved) {
+        if (!this.ws || this.ws.readyState!==WebSocket.OPEN) return;
+        this.ws.send(JSON.stringify({type:'approval_response', tool_call_id:tcId, approved}));
+      },
+
+      stopTool(tcId) {
+        if (!tcId || !this.ws || this.ws.readyState!==WebSocket.OPEN) return;
+        this.ws.send(JSON.stringify({type:'stop_tool', tool_call_id:tcId}));
+      },
+
+      autoGrow(el) {
+        el.style.height = 'auto';
+        el.style.height = Math.min(el.scrollHeight, 200) + 'px';
+      },
+
+      scrollChat() {
+        this.$nextTick(() => {
+          const chat = this.$refs.chat;
+          if (chat) chat.scrollTop = chat.scrollHeight;
+        });
+      },
+
+      enhanceAfterRender() {
+        this.$nextTick(() => {
+          document.querySelectorAll('#chat pre').forEach(pre => {
+            if (pre.querySelector('.code-copy')) return;
+            const btn = document.createElement('button');
+            btn.className = 'code-copy';
+            btn.textContent = 'Copiar';
+            btn.onclick = () => {
+              const code = pre.querySelector('code');
+              navigator.clipboard.writeText(code ? code.textContent : '');
+              btn.textContent = '✓';
+              setTimeout(() => btn.textContent='Copiar', 1500);
+            };
+            pre.appendChild(btn);
+          });
+        });
+      }
+    };
+  });
+});
+</script>
+</body>
+</html>
