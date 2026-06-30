@@ -1,4 +1,4 @@
-module methys
+module github.com/pablodz/Methys
 
 go 1.26
 

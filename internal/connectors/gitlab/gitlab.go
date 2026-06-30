@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"methys/internal/connectors"
+	"github.com/pablodz/Methys/internal/connectors"
 )
 
 func New() *connectors.Connector {

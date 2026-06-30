@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"methys/internal/agent"
-	"methys/internal/db"
+	"github.com/pablodz/Methys/internal/agent"
+	"github.com/pablodz/Methys/internal/db"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gorilla/websocket"

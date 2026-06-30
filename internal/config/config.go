@@ -11,7 +11,6 @@ type Config struct {
 	FrontendURL   string
 	SystemPrompt  string
 	MaxToolRounds int
-	MCPServers    string
 }
 
 func Load() *Config {
@@ -23,7 +22,6 @@ func Load() *Config {
 		DatabasePath:  getEnv("DATABASE_PATH", "data/methys.db"),
 		FrontendURL:   getEnv("FRONTEND_URL", "http://localhost:3000"),
 		MaxToolRounds: 15,
-		MCPServers:    getEnv("MCP_SERVERS", ""),
 	}
 }
 

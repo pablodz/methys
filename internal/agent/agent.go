@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"methys/internal/tools"
+	"github.com/pablodz/Methys/internal/tools"
 )
 
 type Message struct {
