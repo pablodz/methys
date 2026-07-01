@@ -1,13 +1,6 @@
-# Binaries
-/methys
-/methys-static
-*.exe
-*.dll
-*.so
-*.dylib
-
-# Test binary
-*.test
+# Env
+.env
+.env.local
 
 # Database / data
 data/
@@ -21,3 +14,9 @@ data/
 # OS
 .DS_Store
 Thumbs.db
+
+# Node
+node_modules/
+
+# Temp
+*.tmp
