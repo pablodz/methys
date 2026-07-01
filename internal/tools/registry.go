@@ -69,6 +69,6 @@ func RegisterAll(r *Registry) {
 	r.Register(&HTTPTool{})
 	r.Register(&ExecTool{})
 	r.Register(&WebSearchTool{})
-	r.Register(&KubernetesTool{})
 	r.Register(&AWSCLITool{})
+	r.Register(&ReadTool{})
 }

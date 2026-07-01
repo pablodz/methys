@@ -2,10 +2,39 @@ package tools
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 )
 
-type KubernetesTool struct{}
+type KubernetesTool struct {
+	KubeconfigProvider func() string // returns kubeconfig YAML content
+	once               sync.Once
+	kubeconfigPath     string
+}
+
+func (k *KubernetesTool) ensureKubeconfigPath() string {
+	if k.KubeconfigProvider == nil {
+		return ""
+	}
+	content := k.KubeconfigProvider()
+	if content == "" {
+		return ""
+	}
+	k.once.Do(func() {
+		dir, err := os.MkdirTemp("", "methys-kube-*")
+		if err != nil {
+			return
+		}
+		path := filepath.Join(dir, "kubeconfig.yaml")
+		if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+			return
+		}
+		k.kubeconfigPath = path
+	})
+	return k.kubeconfigPath
+}
 
 func (k *KubernetesTool) Name() string { return "kubernetes" }
 func (k *KubernetesTool) Description() string {
@@ -48,13 +77,21 @@ func (k *KubernetesTool) Parameters() map[string]any {
 		"required": []string{"operation"},
 	}
 }
+func (k *KubernetesTool) kubeconfigArg() []string {
+	if p := k.ensureKubeconfigPath(); p != "" {
+		return []string{"--kubeconfig", p}
+	}
+	return nil
+}
 func (k *KubernetesTool) Run(ctx context.Context, args map[string]any) (string, error) {
 	op, _ := args["operation"].(string)
 	resource, _ := args["resource"].(string)
 	namespace, _ := args["namespace"].(string)
 	flags, _ := args["flags"].(string)
 
-	cmdArgs := []string{op}
+	cmdArgs := make([]string, 0, 8)
+	cmdArgs = append(cmdArgs, k.kubeconfigArg()...)
+	cmdArgs = append(cmdArgs, op)
 	if resource != "" {
 		cmdArgs = append(cmdArgs, resource)
 	}
