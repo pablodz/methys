@@ -2,34 +2,173 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Methys - Kubeconfig</title>
+<title>Methys</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 *{box-sizing:border-box}
-body{font-family:-apple-system,system-ui,sans-serif;max-width:700px;margin:2rem auto;padding:0 1rem;background:#0f172a;color:#e2e8f0}
-h1{font-size:1.3rem}
-form{display:flex;flex-direction:column;gap:.75rem}
-label{font-weight:600;font-size:.9rem}
-textarea{font-family:'SFMono','Fira Code',monospace;font-size:.8rem;width:100%;min-height:300px;padding:.75rem;border:1px solid #334155;border-radius:6px;background:#1e293b;color:#e2e8f0;resize:vertical}
-button{padding:.6rem 1.2rem;background:#3b82f6;color:#fff;border:none;border-radius:6px;font-size:.9rem;cursor:pointer}
+body{font-family:-apple-system,system-ui,sans-serif;max-width:800px;margin:2rem auto;padding:0 1rem;background:#0f172a;color:#e2e8f0}
+h1{font-size:1.3rem;margin:0}
+.card{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:1rem;margin-bottom:1rem}
+.card h2{font-size:1rem;margin:0 0 .75rem;color:#94a3b8}
+label{font-weight:600;font-size:.85rem;display:block;margin-bottom:.25rem}
+textarea,input[type=text],input[type=password]{font-size:.85rem;width:100%;padding:.6rem .75rem;border:1px solid #334155;border-radius:6px;background:#0f172a;color:#e2e8f0;outline:none}
+textarea:focus,input:focus{border-color:#3b82f6}
+textarea{font-family:'SFMono','Fira Code',monospace;min-height:180px;resize:vertical}
+button{padding:.55rem 1.1rem;background:#3b82f6;color:#fff;border:none;border-radius:6px;font-size:.85rem;cursor:pointer}
 button:hover{background:#2563eb}
-.msg{padding:.5rem .75rem;border-radius:6px;display:none}
+button:disabled{opacity:.5;cursor:not-allowed}
+.msg{padding:.5rem .75rem;border-radius:6px;display:none;font-size:.85rem;margin-top:.5rem}
 .msg-ok{background:#065f46;color:#6ee7b7;display:block}
 .msg-err{background:#7f1d1d;color:#fca5a5;display:block}
-.hint{font-size:.8rem;color:#94a3b8;margin-top:1rem}
+.row{display:flex;gap:.5rem}
+.row>*{flex:1}
+.hidden{display:none!important}
+#login{max-width:360px;margin:4rem auto;text-align:center}
+#login h1{margin-bottom:.5rem}
+#login p{color:#94a3b8;font-size:.85rem;margin-bottom:1.5rem}
+#login .card{text-align:left}
 </style>
 </head>
 <body>
-<h1>Kubeconfig</h1>
-<form id="f" onsubmit="submitKube(event)">
-<label for="y">Paste YAML:</label>
-<textarea id="y" placeholder="apiVersion: v1&#10;kind: Config&#10;..."></textarea>
-<button type="submit">Write kubeconfig</button>
-</form>
-<div id="msg"></div>
-<div class="hint">File: <code>/root/.kube/config</code> &mdash; never sent to any AI provider.</div>
+
+<!-- ─── Login ─── -->
+<div id="login">
+  <h1>Methys</h1>
+  <p>Enter the server password to continue</p>
+  <div class="card">
+    <label for="lpwd">Password</label>
+    <input id="lpwd" type="password" placeholder="OPENCODE_SERVER_PASSWORD" autocomplete="off">
+    <button id="loginBtn" style="width:100%;margin-top:.75rem" onclick="login()">Unlock</button>
+    <div id="loginMsg"></div>
+  </div>
+</div>
+
+<!-- ─── Dashboard ─── -->
+<div id="dashboard" class="hidden">
+  <div class="row" style="align-items:center;margin-bottom:1rem">
+    <h1>Methys</h1>
+    <button style="margin-left:auto;background:#475569" onclick="logout()">Lock</button>
+  </div>
+
+  <!-- Kubeconfig -->
+  <div class="card">
+    <h2>Kubeconfig</h2>
+    <label for="y">Paste YAML</label>
+    <textarea id="y" placeholder="apiVersion: v1&#10;kind: Config&#10;..."></textarea>
+    <button onclick="submitKube()">Write kubeconfig</button>
+    <div id="kubeMsg"></div>
+  </div>
+
+  <!-- GitLab Token -->
+  <div class="card">
+    <h2>GitLab Token</h2>
+    <label for="gl">Personal Access Token</label>
+    <input id="gl" type="text" placeholder="glpat-..." autocomplete="off">
+    <button onclick="submitGitlab()">Update GitLab Token</button>
+    <div id="glMsg"></div>
+  </div>
+
+  <!-- Git Config -->
+  <div class="card">
+    <h2>Git Config</h2>
+    <div class="row">
+      <div><label for="gname">Name</label><input id="gname" type="text" placeholder="Your Name"></div>
+      <div><label for="gmail">Email</label><input id="gmail" type="text" placeholder="you@example.com"></div>
+    </div>
+    <button onclick="submitGit()">Update Git Config</button>
+    <div id="gitMsg"></div>
+  </div>
+
+  <!-- AWS -->
+  <div class="card">
+    <h2>AWS Credentials</h2>
+    <div class="row">
+      <div><label for="awskey">Access Key ID</label><input id="awskey" type="text"></div>
+      <div><label for="awssecret">Secret Access Key</label><input id="awssecret" type="password"></div>
+    </div>
+    <label for="awsregion">Region</label>
+    <input id="awsregion" type="text" placeholder="us-east-1">
+    <button onclick="submitAWS()">Update AWS Credentials</button>
+    <div id="awsMsg"></div>
+  </div>
+</div>
+
 <script>
-async function submitKube(e){e.preventDefault();const y=document.getElementById('y').value;const m=document.getElementById('msg');try{const r=await fetch('/api/kubeconfig',{method:'POST',body:y});const t=await r.text();m.className=r.ok?'msg msg-ok':'msg msg-err';m.textContent=t}catch(e){m.className='msg msg-err';m.textContent='Error: '+e.message}}
+let token = '';
+
+function msg(el, ok, text) {
+  el.className = ok ? 'msg msg-ok' : 'msg msg-err';
+  el.textContent = text;
+}
+
+async function api(path, body, method) {
+  const h = {};
+  if (token) h['Authorization'] = 'Bearer ' + token;
+  if (body && typeof body === 'object') { h['Content-Type'] = 'application/json'; body = JSON.stringify(body); }
+  const r = await fetch(path, { method: method || 'POST', headers: h, body: body || undefined });
+  const t = await r.text();
+  return { ok: r.ok, status: r.status, text: t };
+}
+
+async function login() {
+  const pwd = document.getElementById('lpwd').value;
+  const el = document.getElementById('loginMsg');
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/auth', { password: pwd });
+    if (!r.ok) { msg(el, false, 'Invalid password'); btn.disabled = false; return; }
+    const data = JSON.parse(r.text);
+    token = data.token;
+    document.getElementById('login').classList.add('hidden');
+    document.getElementById('dashboard').classList.remove('hidden');
+  } catch(e) {
+    msg(el, false, 'Error: ' + e.message);
+    btn.disabled = false;
+  }
+}
+
+function logout() {
+  token = '';
+  document.getElementById('dashboard').classList.add('hidden');
+  document.getElementById('login').classList.remove('hidden');
+  document.getElementById('lpwd').value = '';
+  document.getElementById('loginMsg').className = 'msg';
+}
+
+async function submitKube() {
+  const y = document.getElementById('y').value;
+  const el = document.getElementById('kubeMsg');
+  const r = await api('/api/kubeconfig', y, 'POST');
+  msg(el, r.ok, r.text);
+}
+
+async function submitGitlab() {
+  const v = document.getElementById('gl').value;
+  const el = document.getElementById('glMsg');
+  const r = await api('/api/gitlab-token', { token: v });
+  msg(el, r.ok, r.text);
+}
+
+async function submitGit() {
+  const name = document.getElementById('gname').value;
+  const email = document.getElementById('gmail').value;
+  const el = document.getElementById('gitMsg');
+  const r = await api('/api/git-config', { name, email });
+  msg(el, r.ok, r.text);
+}
+
+async function submitAWS() {
+  const key = document.getElementById('awskey').value;
+  const secret = document.getElementById('awssecret').value;
+  const region = document.getElementById('awsregion').value;
+  const el = document.getElementById('awsMsg');
+  const r = await api('/api/aws-credentials', { key, secret, region });
+  msg(el, r.ok, r.text);
+}
+
+// Enter key on login
+document.getElementById('lpwd').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
 </script>
 </body>
 </html>

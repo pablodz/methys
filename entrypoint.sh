@@ -25,4 +25,4 @@ echo "[entrypoint] Starting kubeconfig UI on port ${KUBECONFIG_UI_PORT:-4097}...
 kubeconfig-server &
 
 echo "[entrypoint] Starting OpenCode Web..."
-exec env BROWSER=wslview opencode web --hostname 0.0.0.0 --port 4096
+exec env OPENCODE_SERVER_PASSWORD="${OPENCODE_SERVER_PASSWORD:-}" opencode web --hostname 0.0.0.0 --port 4096
