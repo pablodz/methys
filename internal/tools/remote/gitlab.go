@@ -1,4 +1,4 @@
-package tools
+package remote
 
 import (
 	"context"
@@ -26,10 +26,10 @@ func (g *GitLabTool) Parameters() map[string]any {
 				"enum": []any{"list_projects", "get_file", "search_code", "list_merge_requests", "get_merge_request", "list_pipelines"},
 				"description": "Operation to perform:\n- list_projects: list accessible projects (optionally filter by search)\n- get_file: read a file from a repository\n- search_code: search code across projects\n- list_merge_requests: list MRs in a project\n- get_merge_request: get MR details\n- list_pipelines: list pipelines in a project",
 			},
-			"search":         map[string]any{"type": "string", "description": "Search query (for list_projects and search_code)"},
-			"project_path":   map[string]any{"type": "string", "description": "Project path (e.g. 'group/subgroup/project')"},
-			"file_path":      map[string]any{"type": "string", "description": "File path within the repository (e.g. 'src/main.go')"},
-			"ref":            map[string]any{"type": "string", "description": "Branch, tag, or commit SHA"},
+			"search":            map[string]any{"type": "string", "description": "Search query (for list_projects and search_code)"},
+			"project_path":      map[string]any{"type": "string", "description": "Project path (e.g. 'group/subgroup/project')"},
+			"file_path":         map[string]any{"type": "string", "description": "File path within the repository (e.g. 'src/main.go')"},
+			"ref":               map[string]any{"type": "string", "description": "Branch, tag, or commit SHA"},
 			"merge_request_iid": map[string]any{"type": "integer", "description": "Merge Request IID"},
 		},
 		"required": []string{"operation"},
@@ -265,5 +265,3 @@ func truncate(s string, n int) string {
 	}
 	return s[:n] + "..."
 }
-
-var _ Tool = (*GitLabTool)(nil)

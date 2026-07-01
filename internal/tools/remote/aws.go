@@ -1,8 +1,10 @@
-package tools
+package remote
 
 import (
 	"context"
 	"strings"
+
+	"github.com/pablodz/methys/internal/tools"
 )
 
 type AWSCLITool struct{}
@@ -42,7 +44,5 @@ func (a *AWSCLITool) Run(ctx context.Context, args map[string]any) (string, erro
 		cmdArgs = append(cmdArgs, strings.Fields(flags)...)
 	}
 
-	return runCLI(ctx, "aws", cmdArgs...)
+	return tools.RunCLI(ctx, "aws", cmdArgs...)
 }
-
-var _ Tool = (*AWSCLITool)(nil)

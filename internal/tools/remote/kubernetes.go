@@ -1,4 +1,4 @@
-package tools
+package remote
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"github.com/pablodz/methys/internal/tools"
 )
 
 type KubernetesTool struct {
@@ -102,7 +104,5 @@ func (k *KubernetesTool) Run(ctx context.Context, args map[string]any) (string, 
 		cmdArgs = append(cmdArgs, strings.Fields(flags)...)
 	}
 
-	return runCLI(ctx, "kubectl", cmdArgs...)
+	return tools.RunCLI(ctx, "kubectl", cmdArgs...)
 }
-
-var _ Tool = (*KubernetesTool)(nil)

@@ -18,6 +18,7 @@ import (
 	"github.com/pablodz/methys/internal/config"
 	"github.com/pablodz/methys/internal/db"
 	"github.com/pablodz/methys/internal/tools"
+	"github.com/pablodz/methys/internal/tools/remote"
 	"github.com/pablodz/methys/internal/web"
 )
 
@@ -34,10 +35,8 @@ func main() {
 	registry := tools.NewRegistry()
 
 	tools.RegisterAll(registry)
-	registry.Register(&tools.GitLabTool{})
-	registry.Register(&tools.KubernetesTool{})
 
-	// Load env vars from DB
+	// Load env vars from DB before registering remote tools
 	envVars, err := store.ListEnvVars()
 	if err == nil {
 		m := make(map[string]string, len(envVars))
@@ -46,6 +45,9 @@ func main() {
 		}
 		tools.LoadEnv(m)
 	}
+
+	// Register remote-service tools only if their env vars are configured
+	remote.RegisterIfConfigured(registry)
 
 	engine := agent.New(agent.Options{
 		Model:    cfg.Model,

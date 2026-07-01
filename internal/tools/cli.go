@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func runCLI(ctx context.Context, name string, args ...string) (string, error) {
+func RunCLI(ctx context.Context, name string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 120*time.Second)
 	defer cancel()
 

@@ -8,12 +8,9 @@ import (
 
 var (
 	mu       sync.RWMutex
-	extraEnv []string // "KEY=value" pairs for subprocess injection
+	extraEnv []string
 )
 
-// LoadEnv sets all env vars from the given map both as OS env vars
-// and for subprocess injection. KUBECONFIG_CONTENT is handled specially:
-// the content is written to a temp file and KUBECONFIG is set to that path.
 func LoadEnv(vars map[string]string) {
 	mu.Lock()
 	extraEnv = make([]string, 0, len(vars))
@@ -37,7 +34,6 @@ func LoadEnv(vars map[string]string) {
 	mu.Unlock()
 }
 
-// AppendEnv adds a single env var and also sets it as OS env.
 func AppendEnv(key, value string) {
 	mu.Lock()
 	extraEnv = append(extraEnv, key+"="+value)
@@ -45,7 +41,6 @@ func AppendEnv(key, value string) {
 	os.Setenv(key, value)
 }
 
-// RemoveEnv deletes a single env var from the store and OS env.
 func RemoveEnv(key string) {
 	mu.Lock()
 	filtered := make([]string, 0, len(extraEnv))
@@ -69,7 +64,6 @@ func cutEnv(s string) (string, string, bool) {
 	return s, "", false
 }
 
-// Environ returns the extra env vars for subprocess injection.
 func Environ() []string {
 	mu.RLock()
 	defer mu.RUnlock()

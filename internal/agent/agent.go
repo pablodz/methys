@@ -9,12 +9,65 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/pablodz/methys/internal/tools"
 )
+
+const maxToolOutputSize = 150_000 // max chars of tool output sent back to LLM
+const headRatio = 0.6 // keep first 60% of the budget, last 40%
+
+func truncateOutput(s string) string {
+	if len(s) <= maxToolOutputSize {
+		return s
+	}
+	totalLines := strings.Count(s, "\n")
+	omittedChars := len(s) - maxToolOutputSize
+
+	headChars := int(float64(maxToolOutputSize) * headRatio)
+	tailChars := maxToolOutputSize - headChars
+
+	head := s[:headChars]
+	tail := s[len(s)-tailChars:]
+
+	// trim to last newline on head, first newline on tail to keep whole lines
+	if idx := strings.LastIndex(head, "\n"); idx > 0 {
+		// walk back from the truncated boundary to the last newline
+		head = s[:idx]
+	} else {
+		head = strings.TrimRight(head, "\n")
+	}
+	if idx := strings.Index(tail, "\n"); idx >= 0 && idx < len(tail) {
+		tail = tail[idx+1:] // skip the newline itself
+	}
+	tail = strings.TrimLeft(tail, "\n")
+
+	omittedLines := totalLines
+	if head != "" {
+		omittedLines -= strings.Count(head, "\n")
+	}
+	if tail != "" {
+		omittedLines -= strings.Count(tail, "\n")
+	}
+	if omittedLines < 0 {
+		omittedLines = 0
+	}
+
+	return fmt.Sprintf("%s\n\n[… %s lines (%s chars) omitted — be more specific or use grep/head/tail …]\n\n%s",
+		head, humanNumber(omittedLines), humanNumber(omittedChars), tail,
+	)
+}
+
+func humanNumber(n int) string {
+	s := strconv.Itoa(n)
+	if n >= 1000 {
+		return s[:len(s)-3] + "," + s[len(s)-3:]
+	}
+	return s
+}
 
 type Message struct {
 	Role       string     `json:"role"`
@@ -338,12 +391,12 @@ func (e *Engine) Run(ctx context.Context, messages []Message, maxRounds int) <-c
 					toolMsg := Message{
 						Role:       "tool",
 						ToolCallID: tc.ID,
-						Content:    result,
+						Content:    truncateOutput(result),
 						Name:       toolName,
 					}
 					conversation = append(conversation, toolMsg)
 
-					evt := StreamEvent{Type: "tool_result", Tool: toolName, Content: result, ToolCallID: tc.ID}
+					evt := StreamEvent{Type: "tool_result", Tool: toolName, Content: truncateOutput(result), ToolCallID: tc.ID}
 					if errStr != "" {
 						evt.Content = errStr
 					}
