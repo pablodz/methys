@@ -24,9 +24,10 @@ func (g *GitLabTool) Parameters() map[string]any {
 			"operation": map[string]any{
 				"type": "string",
 				"enum": []any{"list_projects", "get_file", "search_code", "list_merge_requests", "get_merge_request", "list_pipelines"},
-				"description": "Operation to perform:\n- list_projects: list accessible projects (optionally filter by search)\n- get_file: read a file from a repository\n- search_code: search code across projects\n- list_merge_requests: list MRs in a project\n- get_merge_request: get MR details\n- list_pipelines: list pipelines in a project",
+				"description": "Operation to perform:\n- list_projects: list your GitLab projects (membership=true; filter by visibility e.g. 'private', 'public')\n- get_file: read a file from a repository\n- search_code: search code across projects\n- list_merge_requests: list MRs in a project\n- get_merge_request: get MR details\n- list_pipelines: list pipelines in a project",
 			},
 			"search":            map[string]any{"type": "string", "description": "Search query (for list_projects and search_code)"},
+			"visibility":        map[string]any{"type": "string", "enum": []any{"private", "public", "internal"}, "description": "Filter projects by visibility (for list_projects)"},
 			"project_path":      map[string]any{"type": "string", "description": "Project path (e.g. 'group/subgroup/project')"},
 			"file_path":         map[string]any{"type": "string", "description": "File path within the repository (e.g. 'src/main.go')"},
 			"ref":               map[string]any{"type": "string", "description": "Branch, tag, or commit SHA"},
@@ -82,9 +83,13 @@ func (g *GitLabTool) doRequest(ctx context.Context, token, url string) ([]byte, 
 
 func (g *GitLabTool) listProjects(ctx context.Context, token string, args map[string]any) (string, error) {
 	search, _ := args["search"].(string)
-	url := "https://gitlab.com/api/v4/projects?per_page=20&simple=true"
+	visibility, _ := args["visibility"].(string)
+	url := "https://gitlab.com/api/v4/projects?per_page=20&simple=true&membership=true"
 	if search != "" {
 		url += "&search=" + search
+	}
+	if visibility != "" {
+		url += "&visibility=" + visibility
 	}
 	body, err := g.doRequest(ctx, token, url)
 	if err != nil {

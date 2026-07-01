@@ -39,20 +39,20 @@ func truncateOutput(s string) string {
 		return fmt.Sprintf("[error saving output: %v]\n%s", err, s[:maxToolOutputSize])
 	}
 
-	return fmt.Sprintf(`[Output: %s bytes, %s lines — saved to %s]
+	return fmt.Sprintf(`[Output: %s bytes, %d lines — saved to %s]
 
 Use exec_command with tools like these to explore:
-  wc -l < %[2]s           # line count
-  head -n 50 < %[2]s      # first 50 lines
-  tail -n 50 < %[2]s      # last 50 lines
-  jq '.[0:5]' < %[2]s     # first 5 JSON items
-  jq 'length' < %[2]s     # array length
-  jq '.[] | select(...)' < %[2]s  # filter
-  grep 'pattern' < %[2]s   # search
-  python3 -c "..." < %[2]s # custom analysis
+  wc -l < %[3]s           # line count
+  head -n 50 < %[3]s      # first 50 lines
+  tail -n 50 < %[3]s      # last 50 lines
+  jq '.[0:5]' < %[3]s     # first 5 JSON items
+  jq 'length' < %[3]s     # array length
+  jq '.[] | select(...)' < %[3]s  # filter
+  grep 'pattern' < %[3]s   # search
+  python3 -c "..." < %[3]s # custom analysis
 
 Full output is available as a temp file on disk. Use targeted commands to extract only what you need.`,
-		size, lines, fname, fname, fname, fname, fname, fname, fname, fname)
+		size, lines, fname)
 }
 
 func humanNumber(n int) string {

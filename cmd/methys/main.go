@@ -46,8 +46,8 @@ func main() {
 		tools.LoadEnv(m)
 	}
 
-	// Register remote-service tools only if their env vars are configured
-	remote.RegisterIfConfigured(registry)
+	// Register remote-service tools (they check their own env vars at runtime)
+	remote.RegisterAll(registry)
 
 	engine := agent.New(agent.Options{
 		Model:    cfg.Model,

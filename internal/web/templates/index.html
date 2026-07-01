@@ -654,9 +654,9 @@ document.addEventListener('alpine:init', () => {
         if (last && last.type === 'assistant-stream') {
           last.raw = (last.raw||'') + msg.content;
           last.content = last.raw;
+          this.messages = this.messages.slice();
         } else {
-          const r = msg.content;
-          this.messages.push({type:'assistant-stream', id:'as-'+Date.now(), raw:r, content:r});
+          this.messages.push({type:'assistant-stream', id:'as-'+Date.now(), raw:msg.content, content:msg.content});
         }
       },
 
