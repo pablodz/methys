@@ -51,11 +51,16 @@ func (h *Handler) serveWS(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close()
 
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
 	var connMu sync.Mutex
 	writeJSON := func(v any) {
 		connMu.Lock()
 		defer connMu.Unlock()
-		conn.WriteJSON(v)
+		if err := conn.WriteJSON(v); err != nil {
+			cancel()
+		}
 	}
 
 	for {
@@ -64,27 +69,28 @@ func (h *Handler) serveWS(w http.ResponseWriter, r *http.Request) {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseNormalClosure) {
 				h.logger.Error("ws read", "error", err)
 			}
+			cancel()
 			return
 		}
 
 		switch msg.Type {
 		case "chat":
-			go h.handleChat(conn, &msg, writeJSON)
+			go h.handleChat(ctx, &msg, writeJSON)
 		case "resume":
-			go h.handleResume(conn, &msg, writeJSON)
+			go h.handleResume(ctx, &msg, writeJSON)
 		case "approval_response":
-			h.handleApprovalResponse(conn, &msg)
+			h.handleApprovalResponse(&msg)
 		case "stop_tool":
 			h.engine.StopTool(msg.ToolCallID)
 		case "subscribe_output":
-			go h.handleOutputSubscription(conn, &msg, writeJSON)
+			go h.handleOutputSubscription(ctx, &msg, writeJSON)
 		default:
 			h.logger.Warn("unknown ws message type", "type", msg.Type)
 		}
 	}
 }
 
-func (h *Handler) handleChat(conn *websocket.Conn, msg *WSMessage, writeJSON func(v any)) {
+func (h *Handler) handleChat(ctx context.Context, msg *WSMessage, writeJSON func(v any)) {
 	convID := msg.ConversationID
 	if convID == "" {
 		convID = fmt.Sprintf("conv_%d", time.Now().UnixNano())
@@ -106,14 +112,19 @@ func (h *Handler) handleChat(conn *websocket.Conn, msg *WSMessage, writeJSON fun
 	messages := h.loadHistory(convID)
 	messages = append(messages, agent.Message{Role: "user", Content: msg.Content})
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	chatCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 
-	stream := h.engine.Run(ctx, messages, 15)
+	stream := h.engine.Run(chatCtx, messages, 15)
 
 	var fullResponse string
 
 	for evt := range stream {
+		select {
+		case <-chatCtx.Done():
+			return
+		default:
+		}
 		switch evt.Type {
 		case "text":
 			fullResponse += evt.Content
@@ -185,7 +196,7 @@ func truncate(s string, maxLen int) string {
 	return s
 }
 
-func (h *Handler) handleResume(conn *websocket.Conn, msg *WSMessage, writeJSON func(v any)) {
+func (h *Handler) handleResume(ctx context.Context, msg *WSMessage, writeJSON func(v any)) {
 	convID := msg.ConversationID
 	if convID == "" {
 		return
@@ -196,14 +207,19 @@ func (h *Handler) handleResume(conn *websocket.Conn, msg *WSMessage, writeJSON f
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	resumeCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 
-	stream := h.engine.Run(ctx, messages, 15)
+	stream := h.engine.Run(resumeCtx, messages, 15)
 
 	var fullResponse string
 
 	for evt := range stream {
+		select {
+		case <-resumeCtx.Done():
+			return
+		default:
+		}
 		switch evt.Type {
 		case "text":
 			fullResponse += evt.Content
@@ -268,7 +284,7 @@ func (h *Handler) handleResume(conn *websocket.Conn, msg *WSMessage, writeJSON f
 	}
 }
 
-func (h *Handler) handleApprovalResponse(conn *websocket.Conn, msg *WSMessage) {
+func (h *Handler) handleApprovalResponse(msg *WSMessage) {
 	if msg.ToolCallID == "" || msg.Approved == nil {
 		h.logger.Error("approval_response missing fields", "tool_call_id", msg.ToolCallID)
 		return
@@ -276,7 +292,7 @@ func (h *Handler) handleApprovalResponse(conn *websocket.Conn, msg *WSMessage) {
 	h.engine.ResolveApproval(msg.ToolCallID, *msg.Approved)
 }
 
-func (h *Handler) handleOutputSubscription(conn *websocket.Conn, msg *WSMessage, writeJSON func(v any)) {
+func (h *Handler) handleOutputSubscription(ctx context.Context, msg *WSMessage, writeJSON func(v any)) {
 	tcID := msg.ToolCallID
 	if tcID == "" {
 		return
@@ -307,19 +323,26 @@ func (h *Handler) handleOutputSubscription(conn *websocket.Conn, msg *WSMessage,
 	}
 	defer unsub()
 
-	for line := range liveCh {
-		writeJSON(map[string]any{
-			"type":         "output_line",
-			"tool_call_id": tcID,
-			"line":         line,
-		})
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case line, ok := <-liveCh:
+			if !ok {
+				writeJSON(map[string]any{
+					"type":         "output_finished",
+					"tool_call_id": tcID,
+					"exit_code":    exec.ExitCode(),
+				})
+				return
+			}
+			writeJSON(map[string]any{
+				"type":         "output_line",
+				"tool_call_id": tcID,
+				"line":         line,
+			})
+		}
 	}
-
-	writeJSON(map[string]any{
-		"type":         "output_finished",
-		"tool_call_id": tcID,
-		"exit_code":    exec.ExitCode(),
-	})
 }
 
 func (h *Handler) loadHistory(convID string) []agent.Message {

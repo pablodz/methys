@@ -15,7 +15,7 @@ type ExecTool struct{}
 
 func (e *ExecTool) Name() string { return "exec_command" }
 func (e *ExecTool) Description() string {
-	return "Execute any shell command. Use this for system operations, docker management (start/stop/rm), package installs, file operations, and any task not covered by other tools. Returns stdout and stderr. Commands run via bash -c. WARNING: large output (>150KB) will be truncated — use grep, head, tail, or pagination to limit output."
+	return "Execute any shell command. Use this for system operations, docker management (start/stop/rm), package installs, file operations, and any task not covered by other tools. Returns stdout and stderr. Commands run via bash -c. WARNING: outputs >20KB are saved to a temp file instead of being sent inline — use jq, head, tail, grep, or python to explore them."
 }
 func (e *ExecTool) Parameters() map[string]any {
 	return map[string]any{

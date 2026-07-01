@@ -355,7 +355,7 @@ kbd{font-family:var(--mono);font-size:10px;background:var(--bg-elevated);border:
           </div>
 
           <div x-show="msg.type === 'assistant-stream'" class="msg-row assistant">
-            <div class="bubble-assistant" x-html="msg.html"></div>
+            <div class="bubble-assistant" x-text="msg.content"></div>
           </div>
 
           <div x-show="msg.type === 'error'" class="msg-row">
@@ -410,7 +410,7 @@ kbd{font-family:var(--mono);font-size:10px;background:var(--bg-elevated);border:
         </div>
       </template>
 
-      <div class="loading" x-show="isStreaming">
+      <div class="loading" x-show="isStreaming && !hasFirstChunk">
         <span></span><span></span><span></span>
       </div>
     </div>
@@ -453,6 +453,8 @@ document.addEventListener('alpine:init', () => {
       currentConvId: '',
       messages: [],
       isStreaming: false,
+      hasFirstChunk: false,
+      wsReconnectTimer: null,
       sidebarOpen: false,
       inputText: '',
       inputEnabled: true,
@@ -479,6 +481,7 @@ document.addEventListener('alpine:init', () => {
         this.connect();
         this.loadToolsConfig();
         this.loadEnvVars();
+        window.addEventListener('beforeunload', () => { if (this.wsReconnectTimer) clearTimeout(this.wsReconnectTimer); });
         window.addEventListener('popstate', (e) => {
           if (e.state && e.state.chatId) {
             this.switchChat(e.state.chatId, false);
@@ -494,10 +497,18 @@ document.addEventListener('alpine:init', () => {
       },
 
       connect() {
+        if (this.wsReconnectTimer) { clearTimeout(this.wsReconnectTimer); this.wsReconnectTimer = null; }
         const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
         this.ws = new WebSocket(proto + '//' + location.host + '/ws');
         this.ws.onopen = () => { this.loadConversations().then(() => this.loadFromURL()); };
         this.ws.onmessage = (e) => { this.handleWSMessage(JSON.parse(e.data)); };
+        this.ws.onclose = () => {
+          if (this.isStreaming) {
+            this.isStreaming = false;
+            this.hasFirstChunk = false;
+          }
+          this.wsReconnectTimer = setTimeout(() => this.connect(), 3000);
+        };
       },
 
       loadFromURL() {
@@ -603,8 +614,13 @@ document.addEventListener('alpine:init', () => {
 
       handleWSMessage(msg) {
         if (msg.type !== 'done' && msg.type !== 'error') {
-          this.isStreaming = true;
-          this.chatState = 'chatting';
+          if (!this.hasFirstChunk && (msg.type === 'text' || msg.type === 'tool_call')) {
+            this.hasFirstChunk = true;
+          }
+          if (!this.isStreaming) {
+            this.isStreaming = true;
+            this.chatState = 'chatting';
+          }
         }
         switch(msg.type) {
           case 'text': this.handleText(msg); break;
@@ -616,20 +632,31 @@ document.addEventListener('alpine:init', () => {
           case 'output_snapshot': this.handleOutputSnapshot(msg); break;
           case 'output_finished': this.handleOutputFinished(msg); break;
           case 'done': this.isStreaming=false; this.handleDone(msg); this.enhanceAfterRender(); break;
-          case 'error': this.isStreaming=false; this.messages.push({type:'error', id:'err-'+Date.now(), content:msg.content}); break;
+          case 'error': this.isStreaming=false; this.hasFirstChunk=false; this.messages.push({type:'error', id:'err-'+Date.now(), content:msg.content}); break;
         }
         this.scrollChat();
+      },
+
+      sanitizeHTML(html) {
+        const d = document.createElement('div');
+        d.innerHTML = html;
+        d.querySelectorAll('script, style, iframe, object, embed, form, input, a[href^="javascript:"]').forEach(el => el.remove());
+        d.querySelectorAll('*').forEach(el => {
+          for (const a of el.attributes) {
+            if (a.name.startsWith('on')) el.removeAttribute(a.name);
+          }
+        });
+        return d.innerHTML;
       },
 
       handleText(msg) {
         const last = this.messages[this.messages.length-1];
         if (last && last.type === 'assistant-stream') {
           last.raw = (last.raw||'') + msg.content;
-          last.html = marked.parse(last.raw);
           last.content = last.raw;
         } else {
           const r = msg.content;
-          this.messages.push({type:'assistant-stream', id:'as-'+Date.now(), raw:r, html:marked.parse(r), content:r});
+          this.messages.push({type:'assistant-stream', id:'as-'+Date.now(), raw:r, content:r});
         }
       },
 
@@ -713,7 +740,11 @@ document.addEventListener('alpine:init', () => {
 
       handleDone(msg) {
         const last = this.messages[this.messages.length-1];
-        if (last && last.type === 'assistant-stream') last.type = 'assistant';
+        if (last && last.type === 'assistant-stream') {
+          last.html = this.sanitizeHTML(marked.parse(last.raw));
+          last.type = 'assistant';
+        }
+        this.hasFirstChunk = false;
         if (msg.conversation_id) {
           this.currentConvId = msg.conversation_id;
           history.replaceState({chatId:this.currentConvId}, '', '/chat/'+this.currentConvId);
@@ -761,8 +792,13 @@ document.addEventListener('alpine:init', () => {
       },
 
       stopStream() {
-        if (this.ws) this.ws.close();
+        if (this.ws) {
+          this.ws.onclose = null;
+          this.ws.close();
+        }
         this.isStreaming = false;
+        this.hasFirstChunk = false;
+        if (this.wsReconnectTimer) { clearTimeout(this.wsReconnectTimer); this.wsReconnectTimer = null; }
         this.connect();
       },
 

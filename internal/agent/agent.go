@@ -9,6 +9,8 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,48 +19,40 @@ import (
 	"github.com/pablodz/methys/internal/tools"
 )
 
-const maxToolOutputSize = 150_000 // max chars of tool output sent back to LLM
-const headRatio = 0.6 // keep first 60% of the budget, last 40%
+const maxToolOutputSize = 20_000 // max chars sent inline to the LLM; larger outputs are saved to a temp file
 
+// truncateOutput saves large outputs to a temp file so the LLM can explore them
+// with tools like jq, head, tail, wc, grep instead of bloating context.
 func truncateOutput(s string) string {
 	if len(s) <= maxToolOutputSize {
 		return s
 	}
-	totalLines := strings.Count(s, "\n")
-	omittedChars := len(s) - maxToolOutputSize
 
-	headChars := int(float64(maxToolOutputSize) * headRatio)
-	tailChars := maxToolOutputSize - headChars
-
-	head := s[:headChars]
-	tail := s[len(s)-tailChars:]
-
-	// trim to last newline on head, first newline on tail to keep whole lines
-	if idx := strings.LastIndex(head, "\n"); idx > 0 {
-		// walk back from the truncated boundary to the last newline
-		head = s[:idx]
-	} else {
-		head = strings.TrimRight(head, "\n")
+	lines := strings.Count(s, "\n")
+	size := humanNumber(len(s))
+	dir, err := os.MkdirTemp("", "methys-out-*")
+	if err != nil {
+		return fmt.Sprintf("[error creating temp dir: %v]\n%s", err, s[:maxToolOutputSize])
 	}
-	if idx := strings.Index(tail, "\n"); idx >= 0 && idx < len(tail) {
-		tail = tail[idx+1:] // skip the newline itself
-	}
-	tail = strings.TrimLeft(tail, "\n")
-
-	omittedLines := totalLines
-	if head != "" {
-		omittedLines -= strings.Count(head, "\n")
-	}
-	if tail != "" {
-		omittedLines -= strings.Count(tail, "\n")
-	}
-	if omittedLines < 0 {
-		omittedLines = 0
+	fname := filepath.Join(dir, "output.txt")
+	if err := os.WriteFile(fname, []byte(s), 0644); err != nil {
+		return fmt.Sprintf("[error saving output: %v]\n%s", err, s[:maxToolOutputSize])
 	}
 
-	return fmt.Sprintf("%s\n\n[… %s lines (%s chars) omitted — be more specific or use grep/head/tail …]\n\n%s",
-		head, humanNumber(omittedLines), humanNumber(omittedChars), tail,
-	)
+	return fmt.Sprintf(`[Output: %s bytes, %s lines — saved to %s]
+
+Use exec_command with tools like these to explore:
+  wc -l < %[2]s           # line count
+  head -n 50 < %[2]s      # first 50 lines
+  tail -n 50 < %[2]s      # last 50 lines
+  jq '.[0:5]' < %[2]s     # first 5 JSON items
+  jq 'length' < %[2]s     # array length
+  jq '.[] | select(...)' < %[2]s  # filter
+  grep 'pattern' < %[2]s   # search
+  python3 -c "..." < %[2]s # custom analysis
+
+Full output is available as a temp file on disk. Use targeted commands to extract only what you need.`,
+		size, lines, fname, fname, fname, fname, fname, fname, fname, fname)
 }
 
 func humanNumber(n int) string {
