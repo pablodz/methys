@@ -1,18 +1,6 @@
 #!/bin/bash
 set -euo pipefail
 
-# ── glab auth ──────────────────────────────────────────
-if [ -n "${GITLAB_TOKEN:-}" ]; then
-    glab auth login --host gitlab.com --token "$GITLAB_TOKEN" --stdin 2>/dev/null || true
-    echo "[entrypoint] glab authenticated"
-fi
-
-# ── git auth via GITLAB_TOKEN ──────────────────────────
-if [ -n "${GITLAB_TOKEN:-}" ]; then
-    git config --global url."https://gitlab-ci-token:${GITLAB_TOKEN}@gitlab.com/".insteadOf "https://gitlab.com/"
-    echo "[entrypoint] git configured with token"
-fi
-
 # ── kubeconfig desde env var (sobrescribe siempre) ────
 if [ -n "${KUBECONFIG_CONTENT:-}" ]; then
     mkdir -p "$HOME/.kube"
@@ -22,6 +10,9 @@ if [ -n "${KUBECONFIG_CONTENT:-}" ]; then
 fi
 
 echo "[entrypoint] Starting kubeconfig UI on port ${KUBECONFIG_UI_PORT:-4097}..."
+if [ -n "${SYNC_REPOS:-}" ]; then
+    echo "[entrypoint] SYNC_REPOS configured with $(echo "$SYNC_REPOS" | wc -w) repos"
+fi
 kubeconfig-server &
 
 echo "[entrypoint] Starting OpenCode Web..."
