@@ -13,13 +13,16 @@ if [ -n "${GITLAB_TOKEN:-}" ]; then
     echo "[entrypoint] git configured with token"
 fi
 
-# ── kubeconfig desde env var (solo si no existe) ──────
-if [ -n "${KUBECONFIG_CONTENT:-}" ] && [ ! -f "$HOME/.kube/config" ]; then
+# ── kubeconfig desde env var (sobrescribe siempre) ────
+if [ -n "${KUBECONFIG_CONTENT:-}" ]; then
     mkdir -p "$HOME/.kube"
     echo "$KUBECONFIG_CONTENT" > "$HOME/.kube/config"
     chmod 600 "$HOME/.kube/config"
     echo "[entrypoint] kubeconfig written from KUBECONFIG_CONTENT"
 fi
+
+echo "[entrypoint] Starting kubeconfig UI on port ${KUBECONFIG_UI_PORT:-4097}..."
+kubeconfig-server &
 
 echo "[entrypoint] Starting OpenCode Web..."
 exec env BROWSER=wslview opencode web --hostname 0.0.0.0 --port 4096

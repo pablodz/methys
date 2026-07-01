@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Methys - Kubeconfig</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{font-family:-apple-system,system-ui,sans-serif;max-width:700px;margin:2rem auto;padding:0 1rem;background:#0f172a;color:#e2e8f0}
+h1{font-size:1.3rem}
+form{display:flex;flex-direction:column;gap:.75rem}
+label{font-weight:600;font-size:.9rem}
+textarea{font-family:'SFMono','Fira Code',monospace;font-size:.8rem;width:100%;min-height:300px;padding:.75rem;border:1px solid #334155;border-radius:6px;background:#1e293b;color:#e2e8f0;resize:vertical}
+button{padding:.6rem 1.2rem;background:#3b82f6;color:#fff;border:none;border-radius:6px;font-size:.9rem;cursor:pointer}
+button:hover{background:#2563eb}
+.msg{padding:.5rem .75rem;border-radius:6px;display:none}
+.msg-ok{background:#065f46;color:#6ee7b7;display:block}
+.msg-err{background:#7f1d1d;color:#fca5a5;display:block}
+.hint{font-size:.8rem;color:#94a3b8;margin-top:1rem}
+</style>
+</head>
+<body>
+<h1>Kubeconfig</h1>
+<form id="f" onsubmit="submitKube(event)">
+<label for="y">Paste YAML:</label>
+<textarea id="y" placeholder="apiVersion: v1&#10;kind: Config&#10;..."></textarea>
+<button type="submit">Write kubeconfig</button>
+</form>
+<div id="msg"></div>
+<div class="hint">File: <code>/root/.kube/config</code> &mdash; never sent to any AI provider.</div>
+<script>
+async function submitKube(e){e.preventDefault();const y=document.getElementById('y').value;const m=document.getElementById('msg');try{const r=await fetch('/api/kubeconfig',{method:'POST',body:y});const t=await r.text();m.className=r.ok?'msg msg-ok':'msg msg-err';m.textContent=t}catch(e){m.className='msg msg-err';m.textContent='Error: '+e.message}}
+</script>
+</body>
+</html>

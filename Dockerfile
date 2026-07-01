@@ -1,3 +1,11 @@
+# ── Build stage ──────────────────────────────────────────
+FROM golang:1.26 AS builder
+
+WORKDIR /src
+COPY . .
+RUN CGO_ENABLED=0 go build -o /kubeconfig-server main.go
+
+# ── Runtime stage ────────────────────────────────────────
 FROM ubuntu:24.04
 
 # System deps
@@ -26,6 +34,9 @@ RUN curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/
 RUN curl -fsSL https://opencode.ai/install | bash \
     && ln -sf /root/.opencode/bin/opencode /usr/local/bin/opencode
 
+# Kubeconfig UI (Go binary from builder)
+COPY --from=builder /kubeconfig-server /usr/local/bin/kubeconfig-server
+
 # Git config (pull sin conflictos)
 RUN git config --global user.name "Incident Responder" \
     && git config --global user.email "responder@local" \
@@ -36,5 +47,4 @@ COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
 WORKDIR /workspace
-EXPOSE 4096
 ENTRYPOINT ["/entrypoint.sh"]
